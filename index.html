@@ -1,0 +1,499 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Voyago — Travel Booking App (iOS)</title>
+<style>
+  :root{
+    --primary:#0A6CFF;
+    --primary-press:#0A52CC;
+    --text:#1C1C1E;
+    --secondary:#8E8E93;        /* v1/v2: light grey (fails WCAG AA on white) */
+    --bg:#F2F2F7;
+    --card:#FFFFFF;
+    --line:#E5E5EA;
+    --success:#2E9E54;
+    --radius-card:12px;
+    --radius-btn:10px;
+    --shadow:none;              /* shadows added in v6 */
+    --gap:14px;
+    --title:24px;               /* refined type scale tightened from v2 */
+    --section:17px;
+  }
+  /* ---------- iteration deltas ---------- */
+  body.v2,body.v3,body.v4,body.v5,body.v6{--gap:16px;--title:28px;--section:20px;}
+  body.v3,body.v4,body.v5,body.v6{--secondary:#636366;}   /* AA-compliant from v3 */
+  body.v6{--shadow:0 2px 8px rgba(0,0,0,.08);}
+  /* v0 = raw initial output (generic, not yet iOS-native) */
+  body.v0{--title:21px;--section:15px;--radius-card:6px;--radius-btn:6px;--secondary:#9b9ba0;}
+  body.v0 .home-ind{display:none;}                /* no iOS safe-area indicator */
+  body.v0 .tabbar{height:60px;border-top:2px solid var(--line);}
+  body.v0 .tab{font-size:11px;font-weight:500;}
+  body.v0 .tab svg{width:20px;height:20px;}
+  body.v0 .title{letter-spacing:0;font-weight:600;}
+  body.v0 .section-h{font-weight:600;}
+  body.v0 .card{border:1px solid #ddd;}
+  body.v0 .btn{font-weight:600;}
+
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-font-smoothing:antialiased;}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    background:#D8DCE3;color:var(--text);padding:24px;
+  }
+
+  /* ---------- toolbar (NOT part of design – hide before screenshot) ---------- */
+  #toolbar{
+    position:sticky;top:0;z-index:999;background:#10295A;color:#fff;
+    padding:12px 16px;border-radius:12px;margin-bottom:24px;
+    display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:14px;
+  }
+  #toolbar b{font-size:15px;margin-right:6px;}
+  #toolbar button{
+    border:0;border-radius:8px;padding:8px 14px;font-weight:700;cursor:pointer;
+    background:#2C4C8C;color:#cdd8f0;font-size:14px;
+  }
+  #toolbar button.active{background:#0A6CFF;color:#fff;}
+  #toolbar .spacer{flex:1;}
+  #toolbar .hint{font-size:12px;color:#9fb3de;}
+  #toolbar #hideBtn{background:#C0392B;color:#fff;}
+  body.clean #toolbar{display:none;}
+
+  /* ---------- gallery ---------- */
+  #gallery{display:flex;flex-wrap:wrap;gap:34px;justify-content:center;align-items:flex-start;}
+  .frame-wrap{display:flex;flex-direction:column;align-items:center;gap:10px;}
+  .frame-label{font:600 13px/1 -apple-system,sans-serif;color:#3A3A3C;background:#fff;padding:6px 12px;border-radius:20px;}
+
+  /* ---------- iPhone frame ---------- */
+  .phone{
+    width:340px;height:736px;background:var(--card);border-radius:42px;
+    position:relative;overflow:hidden;border:10px solid #0c0c0c;
+    box-shadow:0 12px 30px rgba(0,0,0,.22);
+  }
+  .notch{position:absolute;top:0;left:50%;transform:translateX(-50%);
+    width:130px;height:26px;background:#0c0c0c;border-radius:0 0 16px 16px;z-index:50;}
+  .screen{position:absolute;inset:0;display:flex;flex-direction:column;background:var(--card);}
+  .scroll{flex:1;overflow:hidden;}
+  .status-bar{height:44px;display:flex;align-items:flex-end;justify-content:space-between;
+    padding:0 24px 4px;font-size:13px;font-weight:600;}
+  .pad{padding:0 16px;}
+
+  /* generic */
+  h1.title{font-size:var(--title);font-weight:700;letter-spacing:-.4px;}
+  .sub{color:var(--secondary);font-size:14px;}
+  .section-h{font-size:var(--section);font-weight:700;margin:18px 0 10px;letter-spacing:-.2px;}
+  .row{display:flex;align-items:center;}
+  .between{justify-content:space-between;}
+  .link{color:var(--primary);font-size:14px;font-weight:600;}
+  .muted{color:var(--secondary);font-size:13px;}
+
+  .btn{height:50px;border-radius:var(--radius-btn);background:var(--primary);color:#fff;
+    border:0;font-size:16px;font-weight:700;width:100%;cursor:pointer;}
+  .btn:active{background:var(--primary-press);}
+  .btn-ghost{background:#EAF1FE;color:var(--primary);}
+  body:not(.v3):not(.v4):not(.v5):not(.v6) .tap44{min-height:auto;}
+  body.v3 .tap44,body.v4 .tap44,body.v5 .tap44,body.v6 .tap44{min-height:44px;min-width:44px;}
+
+  .card{background:var(--card);border-radius:var(--radius-card);overflow:hidden;
+    border:1px solid var(--line);box-shadow:var(--shadow);}
+  .img{background:#cfd6e0 center/cover no-repeat;width:100%;}
+
+  /* search bar */
+  .searchbar{display:flex;align-items:center;gap:8px;background:#fff;border:1px solid var(--line);
+    border-radius:12px;padding:12px 14px;box-shadow:var(--shadow);}
+  .searchbar input{border:0;outline:0;font-size:15px;flex:1;color:var(--text);background:transparent;}
+
+  /* form fields */
+  .field{margin-bottom:14px;}
+  .field label{display:none;font-size:13px;font-weight:600;margin-bottom:6px;color:var(--text);}
+  body.v3 .field label,body.v4 .field label,body.v5 .field label,body.v6 .field label{display:block;}
+  .field input,.field textarea{width:100%;border:1px solid var(--line);border-radius:10px;
+    padding:13px 14px;font-size:15px;outline:0;font-family:inherit;background:#fff;}
+  .field input:focus,.field textarea:focus{border-color:var(--primary);box-shadow:0 0 0 3px rgba(10,108,255,.15);}
+
+  /* chips */
+  .chips{display:flex;gap:8px;flex-wrap:wrap;}
+  .chip{background:#F2F2F7;border-radius:18px;padding:7px 13px;font-size:12px;font-weight:600;color:#3A3A3C;}
+  .amen{display:flex;flex-direction:column;align-items:center;gap:6px;background:#F2F2F7;
+    border-radius:12px;padding:14px 8px;flex:1;font-size:12px;font-weight:600;}
+  .amen svg{width:22px;height:22px;}
+
+  /* hotel list card */
+  .hcard{display:flex;gap:12px;padding:10px;}
+  .hcard .img{width:96px;height:96px;border-radius:10px;flex:none;}
+  .stars{color:#F5A623;font-weight:700;font-size:13px;}
+
+  /* tab bar */
+  .tabbar{height:49px;border-top:1px solid var(--line);display:flex;background:#fff;
+    box-shadow:var(--shadow);}
+  body.v6 .tabbar{box-shadow:0 -1px 8px rgba(0,0,0,.06);}
+  .tab{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
+    color:var(--secondary);font-size:10px;font-weight:600;}
+  .tab svg{width:23px;height:23px;}
+  .tab.on{color:var(--primary);}
+  .home-ind{height:22px;background:#fff;display:flex;align-items:center;justify-content:center;}
+  .home-ind::after{content:"";width:120px;height:5px;border-radius:3px;background:#1c1c1e;opacity:.9;}
+
+  /* nav header */
+  .nav{height:48px;display:flex;align-items:center;padding:0 12px;gap:8px;}
+  .nav .chev{width:30px;height:30px;display:flex;align-items:center;justify-content:center;}
+  .nav .nav-title{flex:1;text-align:center;font-weight:700;font-size:17px;margin-right:30px;}
+
+  /* sticky book bar (v4+) */
+  .bookbar{display:none;border-top:1px solid var(--line);padding:10px 16px;align-items:center;gap:12px;background:#fff;}
+  body.v4 .bookbar,body.v5 .bookbar,body.v6 .bookbar{display:flex;}
+  .bookbar .price{flex:1;}
+  .bookbar .btn{width:auto;padding:0 26px;}
+
+  /* price breakdown (v4+) */
+  .breakdown{display:none;}
+  body.v4 .breakdown,body.v5 .breakdown,body.v6 .breakdown{display:block;}
+
+  /* states (v5+) */
+  .only-v5{display:none;}
+  body.v5 .only-v5,body.v6 .only-v5{display:flex;}
+  .skel{background:linear-gradient(90deg,#eee,#f6f6f6,#eee);background-size:200% 100%;
+    animation:sh 1.2s infinite;border-radius:8px;}
+  @keyframes sh{0%{background-position:200% 0}100%{background-position:-200% 0}}
+
+  .stepper{display:flex;align-items:center;justify-content:space-between;border:1px solid var(--line);
+    border-radius:10px;padding:10px 14px;}
+  .stepper button{width:30px;height:30px;border-radius:50%;border:1px solid var(--line);background:#fff;font-size:18px;cursor:pointer;}
+
+  .ok-circle{width:88px;height:88px;border-radius:50%;background:var(--success);margin:0 auto;
+    display:flex;align-items:center;justify-content:center;}
+  body.v5 .ok-circle,body.v6 .ok-circle{animation:pop .5s ease;}
+  @keyframes pop{0%{transform:scale(.4);opacity:0}60%{transform:scale(1.1)}100%{transform:scale(1)}}
+
+  .hero{height:230px;background:#cfd6e0 center/cover no-repeat;position:relative;}
+  .dots{position:absolute;bottom:12px;left:50%;transform:translateX(-50%);display:flex;gap:6px;}
+  .dots i{width:6px;height:6px;border-radius:50%;background:#fff;opacity:.5;}
+  .dots i.on{opacity:1;width:18px;border-radius:3px;}
+
+  .listitem{display:flex;align-items:center;gap:12px;padding:14px 0;border-bottom:1px solid var(--line);}
+  .listitem svg{width:20px;height:20px;color:var(--text);}
+</style>
+</head>
+<body class="v6">
+
+<div id="toolbar" data-htd-ignore="true">
+  <b>Voyago — Figma Make simulation</b>
+  <span>Iteration:</span>
+  <button data-v="0">v0</button>
+  <button data-v="1">v1</button>
+  <button data-v="2">v2</button>
+  <button data-v="3">v3</button>
+  <button data-v="4">v4</button>
+  <button data-v="5">v5</button>
+  <button data-v="6" class="active">v6</button>
+  <span class="spacer"></span>
+  <span class="hint" id="vnote"></span>
+  <button id="hideBtn">Hide toolbar (for screenshot / import)</button>
+</div>
+
+<div id="gallery"></div>
+
+<script>
+/* ---------------- icons ---------------- */
+const I = {
+  home:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg>',
+  search:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4-4"/></svg>',
+  trips:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 11h18"/></svg>',
+  profile:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>',
+  pin:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:14px;height:14px"><path d="M12 21s7-6.5 7-12a7 7 0 10-14 0c0 5.5 7 12 7 12z"/><circle cx="12" cy="9" r="2.5"/></svg>',
+  wifi:'<svg viewBox="0 0 24 24" fill="none" stroke="#0A6CFF" stroke-width="2"><path d="M2 8.5a16 16 0 0120 0M5 12a11 11 0 0114 0M8.5 15.5a6 6 0 017 0"/><circle cx="12" cy="19" r="1" fill="#0A6CFF"/></svg>',
+  cup:'<svg viewBox="0 0 24 24" fill="none" stroke="#0A6CFF" stroke-width="2"><path d="M4 8h13v5a4 4 0 01-4 4H8a4 4 0 01-4-4z"/><path d="M17 9h2a2 2 0 010 4h-2"/></svg>',
+  gym:'<svg viewBox="0 0 24 24" fill="none" stroke="#0A6CFF" stroke-width="2"><path d="M6 7v10M18 7v10M3 9v6M21 9v6M6 12h12"/></svg>',
+  cal:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:18px;height:18px"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 11h18"/></svg>',
+  user:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:18px;height:18px"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>',
+  chev:'<svg viewBox="0 0 24 24" fill="none" stroke="#1C1C1E" stroke-width="2.4"><path d="M15 5l-7 7 7 7"/></svg>',
+  heart:'<svg viewBox="0 0 24 24" fill="none" stroke="#1C1C1E" stroke-width="2" style="width:20px;height:20px"><path d="M12 21s-7-4.5-9.5-9A5 5 0 0112 5a5 5 0 019.5 7c-2.5 4.5-9.5 9-9.5 9z"/></svg>',
+  bell:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9a6 6 0 1112 0c0 5 2 6 2 6H4s2-1 2-6z"/><path d="M10 20a2 2 0 004 0"/></svg>',
+  gear:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 00-.1-1l2-1.5-2-3.5-2.4 1a7 7 0 00-1.7-1L14.5 2h-5l-.3 2.5a7 7 0 00-1.7 1l-2.4-1-2 3.5L3 11a7 7 0 000 2l-2 1.5 2 3.5 2.4-1a7 7 0 001.7 1l.3 2.5h5l.3-2.5a7 7 0 001.7-1l2.4 1 2-3.5-2-1.5a7 7 0 00.1-1z"/></svg>',
+  out:'<svg viewBox="0 0 24 24" fill="none" stroke="#C0392B" stroke-width="2"><path d="M10 17l5-5-5-5M15 12H3M14 4h5v16h-5"/></svg>',
+  apple:'<svg viewBox="0 0 24 24" fill="#fff" style="width:20px;height:20px"><path d="M16.4 12.6c0-2.3 1.9-3.4 2-3.5-1.1-1.6-2.8-1.8-3.4-1.8-1.4-.1-2.8.9-3.5.9s-1.8-.8-3-.8c-1.5 0-3 .9-3.8 2.3-1.6 2.8-.4 7 1.2 9.2.8 1.1 1.7 2.4 2.9 2.3 1.2-.1 1.6-.8 3-.8s1.8.8 3 .7c1.2 0 2-1.1 2.8-2.2.9-1.3 1.2-2.5 1.3-2.6-.1 0-2.5-1-2.5-3.9zM14.3 5.8c.6-.8 1-1.9.9-3-.9 0-2 .6-2.7 1.4-.6.7-1.1 1.8-.9 2.9 1 .1 2-.5 2.7-1.3z"/></svg>',
+};
+
+/* ---------------- data ---------------- */
+const U = (id,w=600)=>`https://images.unsplash.com/photo-${id}?auto=format&fit=crop&w=${w}&q=70`;
+const imgResort=U('1573843981267-be1999ff37cd'), imgRoom=U('1611892440504-42a792e24d32'),
+  imgBali=U('1518548419970-58e3b4079ab2'), imgCity=U('1566073771259-6a8506099945'),
+  imgBalloon=U('1507608616759-54f48f0af0ee'), imgCoast=U('1559827260-dc66d52bef19'),
+  imgAvatar=U('1500648767791-00dcc994a43e',200);
+
+const hotels=[
+  {n:'Grand Ocean Resort',loc:'Maldives',price:450,rate:4.9,rev:324,img:imgResort,tags:['Pool','Beach','Spa']},
+  {n:'Luxury Suite Hotel',loc:'Paris, France',price:320,rate:4.8,rev:567,img:imgRoom,tags:['WiFi','Restaurant','Gym']},
+  {n:'Modern City Hotel',loc:'New York, USA',price:280,rate:4.6,rev:892,img:imgCity,tags:['WiFi','Parking','Bar']},
+  {n:'Tropical Paradise',loc:'Bali, Indonesia',price:280,rate:4.7,rev:445,img:imgBali,tags:['Pool','Yoga','Spa']},
+];
+
+/* ---------------- helpers ---------------- */
+const statusbar=()=>`<div class="status-bar"><span>9:41</span><span>5G &nbsp; 100%</span></div>`;
+const tabbar=(on)=>`<div class="tabbar">
+  ${['home','search','trips','profile'].map(t=>`<div class="tab ${t===on?'on':''}">${I[t]}<span>${t[0].toUpperCase()+t.slice(1)}</span></div>`).join('')}
+</div><div class="home-ind"></div>`;
+const nav=(title)=>`<div class="nav"><div class="chev tap44">${I.chev}</div><div class="nav-title">${title}</div></div>`;
+
+/* ---------------- screens ---------------- */
+function splash(){return `<div class="screen" style="background:linear-gradient(160deg,#0A6CFF,#0A3DAF);color:#fff;align-items:center;justify-content:center">
+  ${statusbar()}
+  <div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px">
+    <div style="width:84px;height:84px;border-radius:22px;background:rgba(255,255,255,.18);display:flex;align-items:center;justify-content:center;font-size:42px">✈️</div>
+    <div style="font-size:34px;font-weight:800;letter-spacing:-1px">Voyago</div>
+    <div style="opacity:.85;font-size:15px">Discover. Book. Travel.</div>
+  </div>
+</div>`;}
+
+function onboarding(){return `<div class="screen">
+  ${statusbar()}
+  <div class="hero" style="height:360px;background-image:url('${imgBali}')"><div class="dots"><i class="on"></i><i></i><i></i></div></div>
+  <div class="pad" style="flex:1;display:flex;flex-direction:column;justify-content:center;gap:10px;text-align:center">
+    <h1 class="title">Find your perfect stay</h1>
+    <p class="sub">Browse thousands of hotels and unique local experiences, all in one place.</p>
+  </div>
+  <div class="pad" style="padding-bottom:18px"><button class="btn">Get Started</button>
+    <p style="text-align:center;margin-top:12px" class="link">Skip</p></div>
+</div>`;}
+
+function signin(){return `<div class="screen">
+  ${statusbar()}
+  <div class="pad" style="flex:1;display:flex;flex-direction:column;justify-content:center;gap:6px">
+    <h1 class="title">Welcome back</h1>
+    <p class="sub" style="margin-bottom:22px">Sign in to continue your journey</p>
+    <div class="field"><label>Email</label><input placeholder="your.email@example.com"></div>
+    <div class="field"><label>Password</label><input type="password" placeholder="Enter your password"></div>
+    <button class="btn" style="margin-top:6px">Sign In</button>
+    <p style="text-align:center;margin:16px 0" class="muted">or</p>
+    <button class="btn tap44" style="background:#000;display:flex;align-items:center;justify-content:center;gap:8px">${I.apple}Sign in with Apple</button>
+    <p style="text-align:center;margin-top:20px" class="muted">No account? <span class="link">Sign up</span></p>
+  </div>
+</div>`;}
+
+function home(){return `<div class="screen">
+  ${statusbar()}
+  <div class="scroll pad">
+    <h1 class="title" style="margin-top:6px">Discover Your Next Adventure</h1>
+    <p class="sub" style="margin:4px 0 14px">Book hotels and experiences worldwide</p>
+    <div class="searchbar tap44">${I.pin}<input placeholder="Where are you going?"></div>
+    <div class="row between" style="margin-top:6px"><div class="section-h">Featured Hotels</div><span class="link">View All</span></div>
+    ${hotels.slice(0,2).map(h=>`<div class="card" style="margin-bottom:14px">
+      <div class="img" style="height:150px;background-image:url('${h.img}')"></div>
+      <div style="padding:12px">
+        <div class="row between"><b style="font-size:16px">${h.n}</b><span class="stars">★ ${h.rate}</span></div>
+        <div class="row" style="gap:4px;color:var(--secondary);font-size:13px;margin:4px 0">${I.pin}${h.loc}</div>
+        <div class="row between" style="margin-top:6px"><span><b style="color:var(--primary)">$${h.price}</b><span class="muted">/night</span></span>
+        <button class="btn-ghost btn tap44" style="width:auto;height:38px;padding:0 18px;font-size:14px">Book Now</button></div>
+      </div></div>`).join('')}
+    <div class="row between"><div class="section-h">Local Experiences</div><span class="link">View All</span></div>
+    <div class="row" style="gap:12px;margin-bottom:16px">
+      <div class="card" style="flex:1"><div class="img" style="height:90px;background-image:url('${imgBalloon}')"></div><div style="padding:8px"><b style="font-size:13px">Hot Air Balloon Ride</b></div></div>
+      <div class="card" style="flex:1"><div class="img" style="height:90px;background-image:url('${imgCoast}')"></div><div style="padding:8px"><b style="font-size:13px">Coastal Village Tour</b></div></div>
+    </div>
+  </div>
+  ${tabbar('home')}
+</div>`;}
+
+function search(loading){
+  const list = hotels.map(h=>`<div class="card hcard" style="margin-bottom:12px">
+    <div class="img" style="background-image:url('${h.img}')"></div>
+    <div style="flex:1">
+      <div class="row between"><b style="font-size:15px">${h.n}</b><span style="color:var(--primary);font-weight:700;font-size:14px">$${h.price}</span></div>
+      <div class="row" style="gap:4px;color:var(--secondary);font-size:12px;margin:3px 0">${I.pin}${h.loc}</div>
+      <div class="stars" style="font-size:12px">★ ${h.rate} <span class="muted">(${h.rev})</span></div>
+      <div class="chips" style="margin-top:6px">${h.tags.map(t=>`<span class="chip">${t}</span>`).join('')}</div>
+    </div></div>`).join('');
+  const skel = `<div class="only-v5" style="flex-direction:column;gap:12px">
+    ${[1,2,3].map(()=>`<div class="card hcard"><div class="skel" style="width:96px;height:96px"></div>
+      <div style="flex:1"><div class="skel" style="height:14px;width:70%;margin-bottom:8px"></div>
+      <div class="skel" style="height:12px;width:45%;margin-bottom:8px"></div>
+      <div class="skel" style="height:12px;width:60%"></div></div></div>`).join('')}</div>`;
+  return `<div class="screen">
+  ${statusbar()}
+  <div style="background:var(--primary);color:#fff;padding:0 16px 16px">
+    <h1 class="title" style="margin:4px 0 12px">Search Hotels</h1>
+    <div class="searchbar" style="background:rgba(255,255,255,.18);border:0;color:#fff;margin-bottom:8px">
+      <span style="opacity:.9">${I.pin}</span><input placeholder="Where to?" style="color:#fff" /></div>
+    <div class="row" style="gap:8px">
+      <div class="searchbar" style="flex:1;background:rgba(255,255,255,.18);border:0">${I.cal}<span style="color:#fff;font-size:14px">Jun 15 - 20</span></div>
+      <div class="searchbar" style="flex:1;background:rgba(255,255,255,.18);border:0">${I.user}<span style="color:#fff;font-size:14px">2 Guests</span></div>
+    </div>
+  </div>
+  <div class="scroll pad" style="padding-top:12px">
+    <div class="row between" style="margin-bottom:10px"><b>4 hotels found</b><span class="link">⚙ Filters</span></div>
+    ${loading? skel : ''}
+    ${list}
+  </div>
+  ${tabbar('search')}
+</div>`;}
+
+function detail(){return `<div class="screen">
+  <div class="hero" style="background-image:url('${imgResort}')">
+    <div class="status-bar" style="color:#fff"><span>9:41</span><span>5G 100%</span></div>
+    <div class="nav" style="position:absolute;top:30px;width:100%;justify-content:space-between">
+      <div class="chev tap44" style="background:rgba(255,255,255,.85);border-radius:50%">${I.chev}</div>
+      <div class="tap44" style="background:rgba(255,255,255,.85);border-radius:50%;width:34px;height:34px;display:flex;align-items:center;justify-content:center">${I.heart}</div>
+    </div>
+    <div class="dots"><i class="on"></i><i></i><i></i></div>
+  </div>
+  <div class="scroll pad" style="padding-top:14px">
+    <div class="row between"><h1 class="title">Grand Ocean Resort</h1><span class="stars" style="background:#FFF6E5;padding:4px 8px;border-radius:8px">★ 4.9</span></div>
+    <div class="row" style="gap:4px;color:var(--secondary);font-size:13px;margin:6px 0">${I.pin}Maldives &nbsp;·&nbsp; 324 reviews</div>
+    <div class="section-h">About</div>
+    <p class="sub" style="line-height:1.5">Experience luxury at its finest with breathtaking ocean views, world-class amenities, and exceptional service — the perfect escape for relaxation and adventure.</p>
+    <div class="section-h">Amenities</div>
+    <div class="row" style="gap:8px">
+      <div class="amen">${I.wifi}Free WiFi</div><div class="amen">${I.cup}Restaurant</div><div class="amen">${I.gym}Fitness</div>
+    </div>
+    <div class="section-h">Guest Reviews</div>
+    <div class="card" style="padding:12px;margin-bottom:10px"><div class="row between"><b style="font-size:14px">Sarah M.</b><span class="stars" style="font-size:12px">★ 5.0</span></div><p class="muted" style="margin-top:4px">Absolutely stunning. Staff went above and beyond.</p></div>
+  </div>
+  <div class="bookbar"><div class="price"><b style="color:var(--primary);font-size:20px">$450</b><span class="muted">/night</span></div><button class="btn tap44">Book Now</button></div>
+  <div style="display:none" class="hide-v4"></div>
+  ${tabbar('search')}
+</div>`;}
+
+function booking(){return `<div class="screen">
+  ${statusbar()}
+  ${nav('Booking Details')}
+  <div class="scroll pad">
+    <div class="card" style="display:flex;gap:12px;padding:10px;margin-bottom:16px;background:#F2F6FF;border:0">
+      <div class="img" style="width:64px;height:64px;border-radius:8px;background-image:url('${imgResort}')"></div>
+      <div><b>Grand Ocean Resort</b><div class="muted">Maldives</div><b style="color:var(--primary);font-size:14px">$450/night</b></div>
+    </div>
+    <div class="field"><label>Check-in - Check-out</label>
+      <div class="searchbar">${I.cal}<span style="font-size:15px">Jun 15 - Jun 20, 2026</span></div></div>
+    <div class="field"><label>Number of Guests</label>
+      <div class="stepper"><div class="row" style="gap:8px">${I.user}<b>2 Guests</b></div>
+        <div class="row" style="gap:14px"><button class="tap44">−</button><button class="tap44">+</button></div></div></div>
+    <div class="field"><label>Full Name</label><input placeholder="Enter your full name"></div>
+    <div class="field"><label>Email</label><input placeholder="your.email@example.com"></div>
+    <div class="breakdown" style="border-top:1px solid var(--line);padding-top:12px;margin-top:6px">
+      <div class="row between" style="margin-bottom:6px"><span class="muted">$450 × 5 nights</span><span>$2,250</span></div>
+      <div class="row between" style="margin-bottom:6px"><span class="muted">Taxes & fees</span><span>$180</span></div>
+      <div class="row between"><b>Total</b><b style="color:var(--primary)">$2,430</b></div>
+    </div>
+    <div class="row between" style="padding:12px 0;display:var(--simple-total,flex)"><b>Total</b><b style="color:var(--primary)">$2,250</b></div>
+    <button class="btn" style="margin:8px 0 16px">Continue to Payment</button>
+  </div>
+  ${tabbar('trips')}
+</div>`;}
+
+function checkout(){return `<div class="screen">
+  ${statusbar()}
+  ${nav('Checkout')}
+  <div class="scroll pad">
+    <div class="section-h" style="margin-top:6px">Payment Method</div>
+    <div class="card" style="padding:14px;margin-bottom:10px;border:2px solid var(--primary)">
+      <div class="row between"><b>•••• 4242</b><span class="stars">VISA</span></div></div>
+    <button class="btn tap44" style="background:#000;display:flex;align-items:center;justify-content:center;gap:8px;margin:10px 0 20px">${I.apple} Pay with Apple Pay</button>
+    <div class="section-h">Summary</div>
+    <div class="row between" style="margin-bottom:6px"><span class="muted">5 nights · 2 guests</span><span>$2,250</span></div>
+    <div class="row between" style="margin-bottom:6px"><span class="muted">Taxes & fees</span><span>$180</span></div>
+    <div class="row between" style="padding:10px 0;border-top:1px solid var(--line);margin-top:6px"><b>Total</b><b style="color:var(--primary);font-size:18px">$2,430</b></div>
+  </div>
+  <div class="pad" style="padding-bottom:16px"><button class="btn">Confirm & Pay $2,430</button></div>
+</div>`;}
+
+function confirmation(){return `<div class="screen">
+  ${statusbar()}
+  <div class="scroll pad" style="display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:8px">
+    <div class="ok-circle"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" style="width:44px;height:44px"><path d="M5 13l4 4L19 7"/></svg></div>
+    <h1 class="title" style="margin-top:14px">Booking Confirmed!</h1>
+    <p class="sub">Your stay at Grand Ocean Resort is booked.</p>
+    <div class="card" style="width:100%;padding:14px;margin-top:14px;text-align:left">
+      <div class="row between"><span class="muted">Booking reference</span><b>#VYG-48213</b></div>
+      <div class="row between" style="margin-top:8px"><span class="muted">Dates</span><b>Jun 15 - 20, 2026</b></div>
+      <div class="row between" style="margin-top:8px"><span class="muted">Total paid</span><b style="color:var(--success)">$2,430</b></div>
+    </div>
+  </div>
+  <div class="pad" style="padding-bottom:16px"><button class="btn">View My Trips</button></div>
+</div>`;}
+
+function trips(empty){
+  if(empty) return `<div class="screen">${statusbar()}
+    <div style="background:var(--primary);color:#fff;padding:6px 16px 16px"><h1 class="title">My Trips</h1></div>
+    <div class="scroll pad only-v5" style="flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:10px">
+      <div style="font-size:54px">🧳</div><h1 class="title">No trips yet</h1>
+      <p class="sub">Start exploring and your bookings will appear here.</p>
+      <button class="btn" style="width:auto;padding:0 24px;margin-top:8px">Start exploring</button>
+    </div>
+    ${tabbar('trips')}</div>`;
+  return `<div class="screen">${statusbar()}
+    <div style="background:var(--primary);color:#fff;padding:6px 16px 16px"><h1 class="title">My Trips</h1></div>
+    <div class="scroll pad" style="padding-top:14px">
+      <div class="card hcard" style="margin-bottom:12px"><div class="img" style="background-image:url('${imgResort}')"></div>
+        <div style="flex:1"><div class="row between"><b style="font-size:15px">Grand Ocean Resort</b><span class="chip" style="background:#D7F0DD;color:#2E7D43">Upcoming</span></div>
+        <div class="muted" style="margin:3px 0">Maldives</div><div class="row" style="gap:4px;font-size:12px;color:var(--secondary)">${I.cal}Jun 15 - 20, 2026</div></div></div>
+      <div class="card hcard"><div class="img" style="background-image:url('${imgRoom}')"></div>
+        <div style="flex:1"><div class="row between"><b style="font-size:15px">Luxury Suite Hotel</b><span class="chip">Completed</span></div>
+        <div class="muted" style="margin:3px 0">Paris, France</div><div class="row" style="gap:4px;font-size:12px;color:var(--secondary)">${I.cal}May 10 - 15, 2026</div></div></div>
+    </div>
+    ${tabbar('trips')}</div>`;
+}
+
+function profile(){return `<div class="screen">
+  ${statusbar()}
+  <div style="background:var(--primary);color:#fff;padding:6px 16px 20px">
+    <h1 class="title">Profile</h1>
+    <div class="row" style="gap:14px;margin-top:14px">
+      <div class="img" style="width:64px;height:64px;border-radius:50%;background-image:url('${imgAvatar}')"></div>
+      <div><b style="font-size:18px">John Doe</b><div style="opacity:.85;font-size:13px">john.doe@example.com</div><div style="opacity:.7;font-size:12px">Member since 2024</div></div>
+    </div>
+  </div>
+  <div class="scroll pad" style="padding-top:14px">
+    ${[['user','Edit Profile'],['bell','Notifications'],['heart','Favorites'],['gear','Settings']].map(([ic,t])=>
+      `<div class="listitem tap44">${I[ic]||I.user}<span style="flex:1">${t}</span><span class="muted">›</span></div>`).join('')}
+    <div class="listitem tap44" style="border:0">${I.out}<span style="flex:1;color:#C0392B;font-weight:600">Log Out</span></div>
+  </div>
+  ${tabbar('profile')}
+</div>`;}
+
+/* ---------------- render gallery ---------------- */
+const frames=[
+  ['1 · Splash',splash()],
+  ['2 · Onboarding',onboarding()],
+  ['3 · Sign In',signin()],
+  ['4 · Home',home()],
+  ['5 · Search Results',search(false)],
+  ['5b · Search (loading – v5+)',search(true)],
+  ['6 · Hotel Detail',detail()],
+  ['7 · Booking',booking()],
+  ['8 · Checkout',checkout()],
+  ['9 · Confirmation',confirmation()],
+  ['10 · Trips',trips(false)],
+  ['10b · Trips (empty – v5+)',trips(true)],
+  ['11 · Profile',profile()],
+];
+document.getElementById('gallery').innerHTML = frames.map(([label,html])=>
+  `<div class="frame-wrap"><div class="phone"><div class="notch"></div>${html}</div><div class="frame-label">${label}</div></div>`).join('');
+
+/* hide the simple total when breakdown is shown (v4+) */
+function syncTotals(){
+  const v=document.body.className.match(/v(\d)/); const n=v?+v[1]:6;
+  document.documentElement.style.setProperty('--simple-total', n>=4?'none':'flex');
+}
+
+/* ---------------- toolbar ---------------- */
+const notes={
+  0:'v0: raw Prompt-0 output — generic layout, non-iOS tab bar (no safe area), small inconsistent type. Baseline to be rejected.',
+  1:'v1: 10-screen IA + iOS tab bar. Light-grey text (fails AA), no states, no sticky bar.',
+  2:'v2: design system — bigger consistent type scale + 8pt spacing.',
+  3:'v3: accessibility — text darkened to AA, 44pt targets, labels above inputs.',
+  4:'v4: core flow — sticky Book Now bar + price breakdown (taxes, total).',
+  5:'v5: states — loading skeleton, empty Trips, success animation.',
+  6:'v6: polish — card & tab-bar shadows, final consistency.',
+};
+function setV(n){
+  document.body.className=document.body.classList.contains('clean')?`v${n} clean`:`v${n}`;
+  document.querySelectorAll('#toolbar [data-v]').forEach(b=>b.classList.toggle('active',b.dataset.v==n));
+  document.getElementById('vnote').textContent=notes[n];
+  syncTotals();
+}
+document.querySelectorAll('#toolbar [data-v]').forEach(b=>b.onclick=()=>setV(b.dataset.v));
+document.getElementById('hideBtn').onclick=()=>{document.body.classList.add('clean');};
+document.addEventListener('keydown',e=>{if(e.key.toLowerCase()==='h')document.body.classList.toggle('clean');});
+setV(6);
+</script>
+</body>
+</html>
